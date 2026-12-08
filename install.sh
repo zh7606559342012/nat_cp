@@ -67,6 +67,21 @@ env_check() {
         echo "config migrated from ${LEGACY_CONF_BACKUP}/cp.yaml"
     fi
     mkdir -p "${NATCP_ROOT}" "${NATCP_BIN}" "${NATCP_CONF_DIR}" "${LOG_PATH}" "${DB_DIR}" "${RUN_DIR}"
+    # lsyncd 同步 DB 的要求：数据目录与 db 文件属主为 fsgeeker:fsgeeker。
+    # cp.db 本是 CP 首次启动时由 SQLite(mode=rwc)运行时创建的，服务以 root
+    # 运行，建出来就是 root:root；这里预先建好空文件并改属主——SQLite 打开
+    # 已存在的 0 字节文件等同空库，migrate 建表后属主保持不变，运行时新建
+    # 的 cp.db-wal/-shm 也会跟随 cp.db 的属主。已有 db 只改属主/权限，
+    # 不动内容。目录加 setgid，新建文件自动继承 fsgeeker 组。
+    if id fsgeeker >/dev/null 2>&1; then
+        chown fsgeeker:fsgeeker "${DB_DIR}"
+        chmod 2755 "${DB_DIR}"
+        [ -f "${DB_DIR}/cp.db" ] || touch "${DB_DIR}/cp.db"
+        chown fsgeeker:fsgeeker "${DB_DIR}/cp.db"
+        chmod 644 "${DB_DIR}/cp.db"
+    else
+        echo "warning: user fsgeeker not found, skip chown of ${DB_DIR} and cp.db" >&2
+    fi
 }
 
 install_cp() {
