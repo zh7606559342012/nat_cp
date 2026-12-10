@@ -55,7 +55,7 @@ type Config struct {
 
 	UP struct {
 		// Socket 为 CP-UP socket Endpoint（说明书 6.1.1，建议 UDS）。
-		Socket string `yaml:"socket"` // 如 unix:///var/run/fusion-access-gw/up.sock
+		Socket string `yaml:"socket"` // 如 unix:///opt/fagw/socket/up.sock
 		// SnapshotBatchSize 为 RULE_SYNC 批次大小，默认 500，允许 100~1000。
 		SnapshotBatchSize int `yaml:"snapshotBatchSize"`
 		TimeoutSec        int `yaml:"timeoutSec"`
@@ -127,7 +127,7 @@ func (c *Config) applyDefaults() {
 		c.OAM.Path = "/cp/v1/common/call"
 	}
 	if c.UP.Socket == "" {
-		c.UP.Socket = "unix:///var/run/fusion-access-gw/up.sock"
+		c.UP.Socket = "unix:///opt/fagw/socket/up.sock"
 	}
 	if c.UP.SnapshotBatchSize <= 0 {
 		c.UP.SnapshotBatchSize = 500

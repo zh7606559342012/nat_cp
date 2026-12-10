@@ -24,7 +24,7 @@ import (
 
 // Client 是 UP socket 客户端。
 type Client struct {
-	socket   string // 如 unix:///var/run/fusion-access-gw/up.sock
+	socket   string // 如 unix:///opt/fagw/socket/up.sock
 	timeout  time.Duration
 	maxRetry int
 }

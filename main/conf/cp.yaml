@@ -36,7 +36,7 @@ oam:
 
 up:
   # CP-UP socket Endpoint（说明书 6.1.1，建议 UDS）
-  socket: unix:///var/run/fusion-access-gw/up.sock
+  socket: unix:///opt/fagw/socket/up.sock
   snapshotBatchSize: 500 # 允许 100~1000
   timeoutSec: 10
   maxRetry: 3

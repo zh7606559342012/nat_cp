@@ -13,7 +13,8 @@
 #   - 注册 systemd 服务 fagw-cp（/usr/lib/systemd/system/fagw-cp.service），
 #     开机自启，并立即启动
 #   - 日志目录 /var/log/fagw-cp，数据目录 /var/lib/fusion-access-gw，
-#     UP socket 目录 /var/run/fusion-access-gw
+#     UP socket 目录 /opt/fagw/socket（/var/run 是 tmpfs，reboot 后目录消失，
+#     故 socket 放持久目录，install 时建好）
 #   - 若此前已安装：先停服务，把旧配置备份到 /home/fagw-cp_conf，
 #     装完后恢复旧配置（新配置示例不会覆盖你的已有配置）
 #   - 兼容旧版本：自动停用 natcp.service，并从 /home/natcp_conf 迁移旧配置
@@ -25,7 +26,7 @@ NATCP_BIN="${NATCP_ROOT}/bin"
 NATCP_CONF_DIR="${NATCP_BIN}/conf"
 LOG_PATH="/var/log/fagw-cp"
 DB_DIR="/var/lib/fusion-access-gw"
-RUN_DIR="/var/run/fusion-access-gw"
+SOCKET_DIR="/opt/fagw/socket"
 CONF_BACKUP="/home/fagw-cp_conf"
 LEGACY_CONF_BACKUP="/home/natcp_conf"
 SERVICE_NAME="fagw-cp"
@@ -66,7 +67,7 @@ env_check() {
         cp -f "${LEGACY_CONF_BACKUP}/cp.yaml" "${CONF_BACKUP}/"
         echo "config migrated from ${LEGACY_CONF_BACKUP}/cp.yaml"
     fi
-    mkdir -p "${NATCP_ROOT}" "${NATCP_BIN}" "${NATCP_CONF_DIR}" "${LOG_PATH}" "${DB_DIR}" "${RUN_DIR}"
+    mkdir -p "${NATCP_ROOT}" "${NATCP_BIN}" "${NATCP_CONF_DIR}" "${LOG_PATH}" "${DB_DIR}" "${SOCKET_DIR}"
     # lsyncd 同步 DB 的要求：数据目录与 db 文件属主为 fsgeeker:fsgeeker。
     # cp.db 本是 CP 首次启动时由 SQLite(mode=rwc)运行时创建的，服务以 root
     # 运行，建出来就是 root:root；这里预先建好空文件并改属主——SQLite 打开

@@ -533,7 +533,7 @@ VNI，不认数字 id，所以改 id 不影响关联。OAM 侧若还存着旧字
 
 ## CP-UP socket 约定（待联调冻结，见说明书第 12 章 Q1）
 
-- 传输：Unix Domain Socket，默认 `unix:///var/run/fusion-access-gw/up.sock`。
+- 传输：Unix Domain Socket，默认 `unix:///opt/fagw/socket/up.sock`（原 `/var/run/fusion-access-gw/up.sock`，/var/run 为 tmpfs，reboot 后目录消失，故改到持久目录，install.sh 建好）。
 - 帧格式：NDJSON，每条消息一行 JSON，CP 写一行、UP 回一行。
 - 信封：`{requestId, msgType, operation, payload}`；
   响应：`{requestId, code, message, data}`。
