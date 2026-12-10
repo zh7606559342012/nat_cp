@@ -553,8 +553,13 @@ VNI，不认数字 id，所以改 id 不影响关联。OAM 侧若还存着旧字
 
 ## 注意事项
 
-- 仅 Active CP（`active: true`）向 UPF 注册订阅、向 UP 写规则；
-  Standby 只维护配置与索引。
+- 仅 Active CP 向 UPF 注册订阅、向 UP 写规则；
+  Standby 只维护配置与索引。主备由 keepalived 决定：启动时读
+  `haStateFile`（默认 `/var/run/keepalive.state`，与 status_agw.sh
+  同一文件），内容为 `MASTER` 才是主并覆盖 `active` 配置，不是主
+  就不取 UPF token、直接 Standby 挂着；主备切换会重启全部程序，
+  重启后重新判定，不做运行中监测。非 HA 部署无状态文件时按
+  `active` 配置，`haStateFile: none` 可关闭自动判断。
 - 心跳失败不删除已有规则，不把 UPF 短时不可达等同于 UE 全部下线。
 - 配置文件中 `upf.pwdMD5` 为 32 位小写 MD5，不得放明文密码。
 - pprof 调试服务默认只监听 `127.0.0.1:17070`，`pprof.listen` 为空则不启动。

@@ -9,8 +9,9 @@
 // 其中 8~10 由 handler.FullSyncDNN（分页拉取 + 逐条匹配，只收集期望规则）
 // 与 handler.SnapshotSync（RULE_SYNC SNAPSHOT 批量下发，见说明书 V1.1 3.9.23）完成。
 //
-// Standby（active=false）只加载配置、提供 OAM 与回调服务，
-// 不向 UPF 注册订阅、不向 UP 写规则（说明书 11.2）。
+// Standby（keepalived 非 MASTER，或非 HA 部署时 active=false）只加载配置、
+// 提供 OAM 与回调服务，不取 UPF token、不向 UPF 注册订阅、不向 UP 写规则
+// （说明书 11.2）。主备在启动时按 haStateFile 判定一次，切换靠重启。
 package modules
 
 import (
@@ -38,6 +39,10 @@ import (
 // Run 组装全部模块并阻塞到 ctx 取消。
 func Run(ctx context.Context, cfg *conf.Config) error {
 	log := logrus.WithField("module", "modules")
+
+	// 启动判定主备：keepalived 状态文件为 MASTER 才是主，
+	// 不是主就走下面的 Standby 分支，不取 token、不订阅、不写规则。
+	log.Info(cfg.ResolveHA())
 
 	// 2. 构建内存索引（不可变 Snapshot）。
 	repo := models.New(httpServer.DB)

@@ -2,6 +2,10 @@
 # 生产部署时请按实际环境修改，并把 upf.pwdMD5 换成真实的 32 位小写 MD5。
 # 注意：配置文件中只放 MD5 值，不放明文密码。
 active: false
+# keepalived 主备状态文件：启动时读一次，内容为 MASTER 才是主（覆盖 active），
+# 不是主就只起 OAM/回调挂着，不取 UPF token；主备切换重启程序后重新判定。
+# 非 HA 部署无此文件时按 active 配置；设为 none 关闭自动判断。
+haStateFile: /var/run/keepalive.state
 dbPath: /var/lib/fusion-access-gw/cp.db
 logLevel: info
 logPath: /var/log/fagw-cp/cp.log

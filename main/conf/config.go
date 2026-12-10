@@ -6,16 +6,24 @@ package conf
 import (
 	"fmt"
 	"os"
+	"strings"
+	"time"
 
 	"gopkg.in/yaml.v3"
 )
 
 // Config 是 CP 的全部运行配置。
 type Config struct {
-	Active   bool   `yaml:"active"`   // 仅 Active CP 允许向 UP 写规则、向 UPF 注册订阅
-	DBPath   string `yaml:"dbPath"`   // SQLite 文件，默认 /var/lib/fusion-access-gw/cp.db
-	LogLevel string `yaml:"logLevel"` // debug / info / warn / error
-	LogPath  string `yaml:"logPath"`  // 程序日志文件，默认 /var/log/fagw-cp/cp.log；为空则只写 stderr
+	Active bool `yaml:"active"` // 仅 Active CP 允许向 UP 写规则、向 UPF 注册订阅
+	// HAStateFile 为 keepalived 主备状态文件（notify 脚本写入 MASTER/BACKUP，
+	// 与 /opt/agw/bin/status_agw.sh 读的是同一个文件）。启动时读一次：
+	// 内容为 MASTER 才是主，其余为备，覆盖 Active；主备切换会重启全部
+	// 程序，故不做运行中监测。文件不存在且非 HA 部署（无
+	// /etc/keepalived/to_master.sh）时按 Active 配置；设为 none 关闭自动判断。
+	HAStateFile string `yaml:"haStateFile"`
+	DBPath      string `yaml:"dbPath"`   // SQLite 文件，默认 /var/lib/fusion-access-gw/cp.db
+	LogLevel    string `yaml:"logLevel"` // debug / info / warn / error
+	LogPath     string `yaml:"logPath"`  // 程序日志文件，默认 /var/log/fagw-cp/cp.log；为空则只写 stderr
 
 	UPF struct {
 		BaseURL string `yaml:"baseURL"` // 如 https://10.216.4.160:8153；联调可用 http://127.0.0.1:18153
@@ -92,7 +100,45 @@ func Load(path string) (*Config, error) {
 	return cfg, nil
 }
 
+// haMasterScript 存在即 HA 部署（与 status_agw.sh 的 is_ha 判断一致）。
+var haMasterScript = "/etc/keepalived/to_master.sh"
+
+// ResolveHA 启动时按 keepalived 状态文件判定主备，覆盖 Active，
+// 返回判定说明供调用方打日志。不是 MASTER 就不取 UPF token、
+// 不订阅、不写规则，走 Standby 分支挂着；主备切换会重启全部
+// 程序，重启后重新判定，故不做运行中监测。
+func (c *Config) ResolveHA() string {
+	if c.HAStateFile == "" || c.HAStateFile == "none" {
+		return fmt.Sprintf("ha check disabled, active=%v from config", c.Active)
+	}
+	data, err := os.ReadFile(c.HAStateFile)
+	if err != nil {
+		if _, serr := os.Stat(haMasterScript); serr != nil {
+			// 非 HA 部署（单机/联调）：没有状态文件是正常的，按配置走。
+			return fmt.Sprintf("ha state file %s not found and no %s, active=%v from config",
+				c.HAStateFile, haMasterScript, c.Active)
+		}
+		// HA 部署但状态文件还没写出来（keepalived 刚起）：等一会儿，
+		// 避免备机开机抢先把自己当主。等不到按备机处理，不抢订阅。
+		for i := 0; i < 30 && err != nil; i++ {
+			time.Sleep(time.Second)
+			data, err = os.ReadFile(c.HAStateFile)
+		}
+		if err != nil {
+			c.Active = false
+			return fmt.Sprintf("ha deployment but state file %s unreadable after 30s (%v), treat as STANDBY",
+				c.HAStateFile, err)
+		}
+	}
+	state := strings.ToUpper(strings.TrimSpace(string(data)))
+	c.Active = state == "MASTER"
+	return fmt.Sprintf("ha state file %s = %q, active=%v", c.HAStateFile, state, c.Active)
+}
+
 func (c *Config) applyDefaults() {
+	if c.HAStateFile == "" {
+		c.HAStateFile = "/var/run/keepalive.state"
+	}
 	if c.DBPath == "" {
 		c.DBPath = "/var/lib/fusion-access-gw/cp.db"
 	}
